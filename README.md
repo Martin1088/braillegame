@@ -23,12 +23,25 @@ the number sign: `5` is `3456 15`.
 
 ## Start
 
-You need [Rust](https://rustup.rs) 1.82 or newer. The steps are the same on
-macOS and in WSL. In WSL, also install a linker with
-`sudo apt install build-essential`.
+Download the game for your computer from the
+[releases page](https://github.com/Martin1088/braillegame/releases):
+
+- Linux and WSL, Intel or AMD: `braillegame-linux-x86_64.tar.gz`
+- macOS, Apple Silicon: `braillegame-macos-arm64.tar.gz`
+
+Then unpack and start it in the terminal, here for Linux and WSL:
 
 ```
-cargo run --release
+tar -xzf braillegame-linux-x86_64.tar.gz
+cd braillegame-linux-x86_64
+./braillegame
+```
+
+The macOS download is not signed by Apple. If macOS refuses to open it, run
+this once in the unpacked folder:
+
+```
+xattr -d com.apple.quarantine braillegame
 ```
 
 The first start asks for the language, how braille should be written, and the
@@ -53,4 +66,16 @@ level. You can change these later under Settings.
 
 Settings are saved in `~/.config/braillegame/settings.txt`.
 
-Run the tests with `cargo test`.
+## Development
+
+You need [Rust](https://rustup.rs) 1.82 or newer and
+[just](https://just.systems). In WSL, also install a linker with
+`sudo apt install build-essential`.
+
+- `just run` starts the game
+- `just check` checks format, lints and tests
+- `just package` builds the download for this computer
+- `just` lists all commands
+
+Changes go to `develop`. See [docs/releasing.md](docs/releasing.md) for
+releases.

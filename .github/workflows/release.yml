@@ -1,0 +1,82 @@
+name: Release
+
+# A pushed tag is the release. Nothing here decides what to publish - the tag
+# name is the version, and 'just release' is what creates it.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  # The release stays a draft until every download is attached.
+  draft:
+    name: Draft the release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Version matches the tag
+        run: |
+          grep -qxF "version = \"${TAG#v}\"" Cargo.toml || {
+            echo "Cargo.toml does not have the version of tag $TAG" >&2
+            exit 1
+          }
+
+      - name: Create the draft with the changelog section
+        run: |
+          ./release-notes.sh "${TAG#v}" > notes.md
+          prerelease=false
+          case "$TAG" in *-*) prerelease=true ;; esac
+          # A re-run finds the draft of the first attempt.
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --draft --prerelease="$prerelease" \
+                 --title "$TAG" --notes-file notes.md
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: draft
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: macos-latest
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Package
+        run: ./package.sh ${{ matrix.target }}
+
+      - name: Attach to the release
+        run: gh release upload "$TAG" dist/* --clobber
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Publish the draft
+        run: gh release edit "$TAG" --draft=false
