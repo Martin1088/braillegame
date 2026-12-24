@@ -24,7 +24,7 @@ pub fn run<R: BufRead, W: Write>(
         (CellStyle::Unicode, text.style_unicode),
         (CellStyle::Both, text.style_both),
     ];
-    let samples = styles.map(|(style, name)| format!("{name} {}", show('f', style)));
+    let samples = styles.map(|(style, name)| format!("{name} {}", show("f", style)));
     let options = samples.each_ref().map(String::as_str);
     let Some(choice) = console.choose(text.style_title, &options, text.choose)? else {
         return Ok(None);

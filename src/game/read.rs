@@ -1,11 +1,12 @@
 use std::io::{self, BufRead, Write};
 
-use rand::seq::{IndexedRandom, SliceRandom};
+use rand::seq::IndexedRandom;
 
-use super::pool::{show, symbols};
-use super::round::{Round, QUESTIONS};
-use crate::config::{Level, Settings};
-use crate::terminal::{Console, Input};
+use super::pool::{pick, show, symbols};
+use super::question::{Answer, Question};
+use super::round::{self, QUESTIONS};
+use crate::config::Settings;
+use crate::terminal::Console;
 use crate::text::text;
 
 /// Read braille: a cell is shown and the player types the character.
@@ -13,79 +14,30 @@ pub fn play<R: BufRead, W: Write>(
     console: &mut Console<R, W>,
     settings: &Settings,
 ) -> io::Result<()> {
-    let mut questions = symbols(settings);
-    questions.shuffle(&mut rand::rng());
-    questions.truncate(QUESTIONS);
-    play_questions(console, settings, &questions)
+    play_symbols(console, settings, &pick(symbols(settings), QUESTIONS))
 }
 
-enum Outcome {
-    Right,
-    Missed,
-    Quit,
-}
-
-fn play_questions<R: BufRead, W: Write>(
+fn play_symbols<R: BufRead, W: Write>(
     console: &mut Console<R, W>,
     settings: &Settings,
-    questions: &[char],
+    symbols: &[char],
 ) -> io::Result<()> {
     let text = text(settings.language);
-    console.say(text.read_intro)?;
-    let mut round = Round::start();
-    for &symbol in questions {
-        match ask(console, settings, symbol)? {
-            Outcome::Right => round.right(),
-            Outcome::Missed => round.missed(symbol.to_string()),
-            Outcome::Quit => break,
-        }
-    }
-    for line in round.summary(text) {
-        console.say(&line)?;
-    }
+    let questions = symbols
+        .iter()
+        .map(|&symbol| {
+            let prompt = show(&symbol.to_string(), settings.cell_style);
+            Question {
+                name: symbol.to_string(),
+                hint: (text.hint_choices)(&hint_choices(settings, symbol)),
+                solution: format!("{symbol}: {prompt}"),
+                prompt,
+                answer: Answer::Character(symbol),
+            }
+        })
+        .collect();
+    round::play(console, settings, text.read_intro, questions)?;
     Ok(())
-}
-
-fn ask<R: BufRead, W: Write>(
-    console: &mut Console<R, W>,
-    settings: &Settings,
-    symbol: char,
-) -> io::Result<Outcome> {
-    let text = text(settings.language);
-    let question = show(symbol, settings.cell_style);
-    let solution = format!("{symbol}: {question}");
-    let mut tries = if settings.level == Level::Easy { 2 } else { 1 };
-    let mut hint = None;
-    loop {
-        match console.ask(&question)? {
-            Input::Repeat => {}
-            Input::Hint => {
-                // The same hint every time, or repeating it would give the answer away.
-                let choices = hint.get_or_insert_with(|| hint_choices(settings, symbol));
-                console.say(&(text.hint)(choices))?;
-            }
-            Input::Skip => {
-                console.say(&(text.skipped)(&solution))?;
-                return Ok(Outcome::Missed);
-            }
-            Input::Back => return Ok(Outcome::Quit),
-            Input::Text(answer) if answer.chars().count() != 1 => {
-                console.say(text.one_character)?;
-            }
-            Input::Text(answer) if answer.starts_with(symbol) => {
-                console.say(text.right)?;
-                return Ok(Outcome::Right);
-            }
-            Input::Text(_) => {
-                tries -= 1;
-                if tries == 0 {
-                    console.say(&(text.wrong)(&solution))?;
-                    return Ok(Outcome::Missed);
-                }
-                console.say(text.try_again)?;
-            }
-        }
-    }
 }
 
 /// The right character and two others, in alphabetical order.
@@ -108,7 +60,7 @@ fn hint_choices(settings: &Settings, symbol: char) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{CellStyle, Language};
+    use crate::config::{CellStyle, Language, Level};
 
     fn play(level: Level, questions: &[char], input: &str) -> String {
         let settings = Settings {
@@ -118,7 +70,7 @@ mod tests {
         };
         let mut output = Vec::new();
         let mut console = Console::new(input.as_bytes(), &mut output);
-        play_questions(&mut console, &settings, questions).unwrap();
+        play_symbols(&mut console, &settings, questions).unwrap();
         String::from_utf8(output).unwrap()
     }
 

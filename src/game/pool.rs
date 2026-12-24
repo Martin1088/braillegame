@@ -1,3 +1,5 @@
+use rand::seq::SliceRandom;
+
 use crate::braille::{cells_for, Cell, DIGITS, GERMAN_LETTERS, LETTERS};
 use crate::config::{CellStyle, Language, Level, Settings};
 
@@ -14,9 +16,16 @@ pub fn symbols(settings: &Settings) -> Vec<char> {
     }
 }
 
-/// The braille for a character, written the way the player prefers.
-pub fn show(symbol: char, style: CellStyle) -> String {
-    let cells = cells_for(symbol).expect("every playable character has braille");
+/// Up to `count` different items in random order.
+pub fn pick<T>(mut items: Vec<T>, count: usize) -> Vec<T> {
+    items.shuffle(&mut rand::rng());
+    items.truncate(count);
+    items
+}
+
+/// The braille for a text, written the way the player prefers.
+pub fn show(text: &str, style: CellStyle) -> String {
+    let cells = cells_for(text).expect("every playable text has braille");
     let dots = cells
         .iter()
         .map(|cell| cell.dots())
@@ -46,10 +55,10 @@ mod tests {
                 let symbols = symbols(&settings);
                 assert!(symbols.len() >= 10);
                 for symbol in symbols {
-                    assert!(!show(symbol, settings.cell_style).is_empty());
+                    assert!(!show(&symbol.to_string(), settings.cell_style).is_empty());
                 }
             }
         }
-        assert_eq!(show('6', CellStyle::Both), "3-4-5-6 1-2-4  ⠼⠋");
+        assert_eq!(show("6", CellStyle::Both), "3-4-5-6 1-2-4  ⠼⠋");
     }
 }

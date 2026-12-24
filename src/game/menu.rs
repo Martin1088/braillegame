@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
-use super::{read, setup};
+use super::{chase, quiz, read, setup, write};
 use crate::config;
 use crate::terminal::Console;
 use crate::text::text;
@@ -23,7 +23,10 @@ pub fn run<R: BufRead, W: Write>(
         let text = text(settings.language);
         match console.choose(text.menu_title, &text.menu, text.choose)? {
             Some(0) => read::play(console, &settings)?,
-            Some(1) => {
+            Some(1) => write::play(console, &settings)?,
+            Some(2) => chase::play(console, &settings)?,
+            Some(3) => quiz::play(console, &settings)?,
+            Some(4) => {
                 if let Some(changed) = setup::run(console, settings_path)? {
                     settings = changed;
                 }
@@ -44,29 +47,35 @@ mod tests {
     }
 
     #[test]
-    fn plays_a_skipped_round_in_german() {
+    fn plays_a_skipped_round_of_every_game() {
         let skips = ":s\n".repeat(10);
-        let output = play(&format!("1\n1\n1\n1\n{skips}3\n"));
-        assert!(output.contains("0 von 10 richtig"), "{output}");
-        assert!(output.ends_with("Tschüss!\n"), "{output}");
+        for game in ["1", "2", "3", "4\n1", "4\n2", "4\n3", "4\n4"] {
+            for level in 1..=3 {
+                let output = play(&format!("1\n1\n{level}\n{game}\n{skips}6\n"));
+                assert!(output.contains("0 von 10 richtig"), "{output}");
+                assert!(output.ends_with("Tschüss!\n"), "{output}");
+            }
+        }
     }
 
     #[test]
     fn settings_can_switch_to_english() {
-        let output = play("1\n1\n1\n2\n2\n1\n1\n3\n");
+        let output = play("1\n1\n1\n5\n2\n1\n1\n6\n");
         assert!(output.ends_with("Goodbye!\n"), "{output}");
     }
 
     #[test]
     fn stops_when_the_input_ends() {
-        for input in ["", "1\n", "1\n1\n1\n", "1\n1\n1\n1\n"] {
+        for input in ["", "1\n", "1\n1\n1\n", "1\n1\n1\n1\n", "1\n1\n1\n4\n"] {
             play(input);
         }
     }
 
     #[test]
     fn output_has_no_control_characters() {
-        let output = play("1\n3\n3\n1\n:h\n?\nxx\n:q\n3\n");
-        assert!(output.chars().all(|c| c == '\n' || !c.is_control()));
+        for game in ["1", "2", "3", "4\n4"] {
+            let output = play(&format!("1\n3\n3\n{game}\n:h\n?\n!!\n:q\n6\n"));
+            assert!(output.chars().all(|c| c == '\n' || !c.is_control()));
+        }
     }
 }

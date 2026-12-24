@@ -4,8 +4,22 @@ Terminal games for learning braille, made for blind and visually impaired
 players. They work with speech and with a braille display: plain lines, no
 colours, no redrawing. The game speaks German and English.
 
-So far there is one game, **Read braille**: a cell is shown and you type the
-character. The braille is uncontracted.
+## Games
+
+- **Read braille:** a cell is shown and you type the character.
+- **Write braille:** a character is given and you type its dots.
+- **Letter Chasing:** type each announced letter as fast as you can.
+- **Quiz:** numbers, words and animals, in turn to read and to write.
+
+A round has 10 questions. The braille is uncontracted (in German:
+Basisschrift).
+
+### Typing dots
+
+Type dot numbers like `124` or `1-2-4`, or use the keys `f d s` for dots
+1 2 3 and `j k l` for dots 4 5 6. Type the keys one after another, not
+together. Put a space between cells: `bad` is `12 1 145`. Numbers start with
+the number sign: `5` is `3456 15`.
 
 ## Start
 
@@ -35,7 +49,7 @@ level. You can change these later under Settings.
 - `src/config/` settings and saving them
 - `src/game/` menu, setup, rounds and the games
 - `src/terminal/` line input and output
-- `src/text/` German and English texts
+- `src/text/` German and English texts, spelling alphabets and quiz words
 
 Settings are saved in `~/.config/braillegame/settings.txt`.
 

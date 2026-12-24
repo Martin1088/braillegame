@@ -6,15 +6,25 @@ pub const DIGITS: &str = "1234567890";
 
 const NUMBER_SIGN: &str = "3456";
 
-/// The uncontracted braille for a lowercase letter or a digit.
-/// Digits are a number sign followed by the letters a to j.
-pub fn cells_for(symbol: char) -> Option<Vec<Cell>> {
+/// The uncontracted braille for lowercase letters and digits.
+/// A number sign starts each run of digits, which are written as a to j.
+pub fn cells_for(text: &str) -> Option<Vec<Cell>> {
     let cell = |dots: &str| dots.parse().expect("the table holds valid dots");
-    if let Some(index) = DIGITS.chars().position(|digit| digit == symbol) {
-        let letter = LETTERS.chars().nth(index)?;
-        return Some(vec![cell(NUMBER_SIGN), cell(dots_for(letter)?)]);
+    let mut cells = Vec::new();
+    let mut in_number = false;
+    for symbol in text.chars() {
+        let digit = DIGITS.chars().position(|digit| digit == symbol);
+        if digit.is_some() && !in_number {
+            cells.push(cell(NUMBER_SIGN));
+        }
+        in_number = digit.is_some();
+        let letter = match digit {
+            Some(index) => LETTERS.chars().nth(index)?,
+            None => symbol,
+        };
+        cells.push(cell(dots_for(letter)?));
     }
-    dots_for(symbol).map(|dots| vec![cell(dots)])
+    Some(cells)
 }
 
 fn dots_for(letter: char) -> Option<&'static str> {
@@ -58,8 +68,9 @@ mod tests {
     use super::*;
 
     fn unicode(text: &str) -> String {
-        text.chars()
-            .flat_map(|c| cells_for(c).unwrap())
+        cells_for(text)
+            .unwrap()
+            .into_iter()
             .map(Cell::unicode)
             .collect()
     }
@@ -68,7 +79,7 @@ mod tests {
     fn matches_the_braille_alphabet() {
         assert_eq!(unicode(LETTERS), "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵");
         assert_eq!(unicode(GERMAN_LETTERS), "⠜⠪⠳⠮");
-        assert_eq!(unicode("10"), "⠼⠁⠼⠚");
-        assert_eq!(cells_for('!'), None);
+        assert_eq!(unicode("10"), "⠼⠁⠚");
+        assert_eq!(cells_for("a!"), None);
     }
 }

@@ -18,6 +18,11 @@ impl Cell {
             .collect::<Vec<_>>()
             .join("-")
     }
+
+    /// How many dots are raised.
+    pub fn count(self) -> usize {
+        self.0.count_ones() as usize
+    }
 }
 
 /// Reads dot numbers (`124`, `1-2-4`, `1 2 4`) or Perkins keys, where
