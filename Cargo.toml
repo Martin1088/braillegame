@@ -1,0 +1,9 @@
+[package]
+name = "braillegame"
+version = "0.2.0"
+description = "Braille learning games for the terminal, made for screen readers and braille displays"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+rand = "0.9"
